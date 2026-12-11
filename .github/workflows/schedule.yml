@@ -2,15 +2,29 @@ name: Auto Post Bot with History
 
 on:
   schedule:
+    # پست آموزشی: هر روز ساعت ۱۰:۰۰ صبح به وقت تهران (06:30 UTC)
     - cron: '30 6 * * *'
+    # خبر تحلیلی: روزهای زوج (شنبه، دوشنبه، چهارشنبه) ساعت ۱۷:۰۰ عصر به وقت تهران (13:30 UTC)
+    - cron: '30 13 * * 6,1,3'
+
   workflow_dispatch:
+    inputs:
+      post_type:
+        description: 'نوع پست برای اجرای دستی را انتخاب کنید'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - edu
+          - news
+          - both
 
 jobs:
   run-bot:
     runs-on: ubuntu-latest
-    
+
     permissions:
-      contents: write 
+      contents: write
 
     steps:
       - name: Checkout Repository
@@ -30,12 +44,20 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
-        run: python bot.py
-
-      - name: Save History File to Repository
         run: |
+          if [ "${{ github.event.schedule }}" = "30 6 * * *" ]; then
+            python bot.py edu
+          elif [ "${{ github.event.schedule }}" = "30 13 * * 6,1,3" ]; then
+            python bot.py news
+          else
+            python bot.py ${{ github.event.inputs.post_type || 'both' }}
+          fi
+
+      - name: Save History Files to Repository
+        run: |
+          touch history.txt news_history.txt
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git add history.txt
-          git commit -m "Update post history to avoid duplicates" || echo "No changes to commit"
+          git add history.txt news_history.txt
+          git commit -m "Update post and news history" || echo "No changes to commit"
           git push
