@@ -1,4 +1,4 @@
-name: Auto Post Bot with History
+name: Shetabafza Auto Content Engine
 
 on:
   schedule:
@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       post_type:
-        description: 'نوع پست برای اجرای دستی را انتخاب کنید'
+        description: 'نوع پست برای اجرای دستی'
         required: true
-        default: 'both'
+        default: 'edu'
         type: choice
         options:
           - edu
@@ -22,7 +22,6 @@ on:
 jobs:
   run-bot:
     runs-on: ubuntu-latest
-
     permissions:
       contents: write
 
@@ -31,17 +30,18 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.11'
 
-      - name: Install Dependencies
-        run: pip install requests google-genai
+      - name: Install Dependencies & Playwright Browser
+        run: |
+          pip install requests google-genai playwright
+          playwright install chromium
 
-      - name: Run Bot Script
+      - name: Run Bot
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
         run: |
@@ -50,14 +50,16 @@ jobs:
           elif [ "${{ github.event.schedule }}" = "30 13 * * 6,1,3" ]; then
             python bot.py news
           else
-            python bot.py ${{ github.event.inputs.post_type || 'both' }}
+            python bot.py ${{ github.event.inputs.post_type || 'edu' }}
           fi
 
-      - name: Save History Files to Repository
+      - name: Save State to Repository
         run: |
-          touch history.txt news_history.txt
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git add history.txt news_history.txt
-          git commit -m "Update post and news history" || echo "No changes to commit"
-          git push
+          if [ -f state.json ]; then
+            git config --global user.name 'github-actions[bot]'
+            git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+            git add state.json
+            git commit -m "Update bot state" || echo "No changes to commit"
+            git pull --rebase || true
+            git push
+          fi
