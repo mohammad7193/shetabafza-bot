@@ -5,11 +5,13 @@
     "t03",
     "t04",
     "t05",
-    "t06"
+    "t06",
+    "t07"
   ],
   "sent_news_links": [
     "https://www.zoomit.ir/human-science/473460-educational-ai-chatbots-teen-cognitive-performance/",
-    "https://www.zoomit.ir/ai-articles/473618-google-gnm-3d-human-model/"
+    "https://www.zoomit.ir/ai-articles/473618-google-gnm-3d-human-model/",
+    "https://www.zoomit.ir/websites/473842-zoobin-3d-product-view-beta/"
   ],
-  "last_run": "2026-12-26T13:32:18.783192+00:00"
+  "last_run": "2026-12-26T16:21:49.123950+00:00"
 }
