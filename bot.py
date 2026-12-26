@@ -17,7 +17,7 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 BALE_BOT_TOKEN = os.environ.get("BALE_BOT_TOKEN")
 
-GEMINI_MODEL = "gemini-3.6-flash"
+MODELS_PRIORITY = ["gemini-helium", "gemini-3.5-flash-lite"]
 TELEGRAM_CHANNEL_ID = "@shetabafza"
 BALE_CHANNEL_ID = "@shetabafza_ir"
 
@@ -127,21 +127,48 @@ def build_news_card(source_name, short_headline, bg_image_bytes):
     return render_card_png(inner)
 
 
-def call_gemini_json(prompt, max_retries=3):
+def call_gemini_json(prompt, max_retries=2):
     client = genai.Client(api_key=GEMINI_API_KEY)
-    for attempt in range(max_retries):
-        try:
-            response = client.models.generate_content(
-                model=GEMINI_MODEL,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json"
-                ),
-            )
-            return json.loads(response.text)
-        except Exception as e:
-            print(f"⚠ تلاش {attempt + 1} برای ارتباط با جمینای ناموفق بود: {e}")
-            time.sleep(15)
+
+    for model_name in MODELS_PRIORITY:
+        for attempt in range(1, max_retries + 1):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json"
+                    ),
+                )
+                data = json.loads(response.text)
+                print(f"✅ مدل استفاده‌شده: {model_name} (تلاش {attempt})")
+                return data
+            except Exception as e:
+                err_text = str(e)
+                err_upper = err_text.upper()
+                print(f"❌ خطا در مدل {model_name} (تلاش {attempt}/{max_retries}): {err_text}")
+
+                # خطای دائمی (مثل 404 NOT_FOUND): فوراً سراغ مدل بعدی برو
+                if "404" in err_upper or "NOT_FOUND" in err_upper:
+                    print(f"⏭ خطای دائمی در {model_name}؛ انتقال فوری به مدل بعدی...")
+                    break
+
+                # خطای موقت سرور (503 / UNAVAILABLE / 429): مکث ۳ ثانیه‌ای و تلاش مجدد
+                if any(code in err_upper for code in ["503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED"]):
+                    if attempt < max_retries:
+                        print(f"⏳ خطای موقت در {model_name}؛ مکث ۳ ثانیه‌ای قبل از تلاش مجدد...")
+                        time.sleep(3)
+                        continue
+                    print(f"⏭ سهمیه تلاش برای {model_name} تمام شد؛ انتقال به مدل بعدی...")
+                    break
+
+                # سایر خطاها (مثل JSON ناقص): یک بار دیگر تلاش و سپس انتقال به مدل بعدی
+                if attempt < max_retries:
+                    time.sleep(3)
+                else:
+                    break
+
+    print("❌ هیچ‌کدام از مدل‌های لیست MODELS_PRIORITY پاسخ موفق برنگرداندند.")
     return None
 
 
